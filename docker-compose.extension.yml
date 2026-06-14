@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  agentos_riteofway_api:
+    build: 
+      context: ./Day06_RiteOfWay
+      dockerfile: Dockerfile
+    container_name: agentos_riteofway_api
+    expose:
+      - "8000"
+    environment:
+      - ENVIRONMENT=production
+      - REDIS_URL=redis://agentos_redis:6379/5
+      - DATABASE_URL=postgresql+asyncpg://agentos:secret@agentos_postgres:5432/agentos
+    env_file:
+      - ./Day06_RiteOfWay/.env
+    depends_on:
+      - agentos_postgres
+      - agentos_redis
+    networks:
+      - agentos_network
+    restart: unless-stopped
+    volumes:
+      - /tmp/riteofway:/tmp/riteofway # Screenshot audit trails
+
+  agentos_riteofway_celery_beat:
+    build: 
+      context: ./Day06_RiteOfWay
+      dockerfile: Dockerfile
+    container_name: agentos_riteofway_celery_beat
+    command: celery -A riteofway.core.celery_app beat --loglevel=info
+    environment:
+      - REDIS_URL=redis://agentos_redis:6379/5
+      - DATABASE_URL=postgresql+asyncpg://agentos:secret@agentos_postgres:5432/agentos
+    env_file:
+      - ./Day06_RiteOfWay/.env
+    depends_on:
+      - agentos_postgres
+      - agentos_redis
+    networks:
+      - agentos_network
+    restart: unless-stopped
+
+  agentos_riteofway_celery_worker:
+    build: 
+      context: ./Day06_RiteOfWay
+      dockerfile: Dockerfile
+    container_name: agentos_riteofway_celery_worker
+    command: celery -A riteofway.core.celery_app worker --loglevel=info
+    environment:
+      - REDIS_URL=redis://agentos_redis:6379/5
+      - DATABASE_URL=postgresql+asyncpg://agentos:secret@agentos_postgres:5432/agentos
+    env_file:
+      - ./Day06_RiteOfWay/.env
+    depends_on:
+      - agentos_postgres
+      - agentos_redis
+      - agentos_riteofway_api
+    networks:
+      - agentos_network
+    restart: unless-stopped
+    volumes:
+      - /tmp/riteofway:/tmp/riteofway
+
+networks:
+  agentos_network:
+    external: true
